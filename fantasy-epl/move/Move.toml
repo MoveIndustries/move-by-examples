@@ -1,0 +1,12 @@
+[package]
+name = "fantasy_epl"
+version = "1.0.0"
+authors = []
+
+[addresses]
+fantasy_epl_addr = "_"
+
+[dependencies]
+AptosFramework = { git = "https://github.com/movementlabsxyz/aptos-core.git", rev = "l1-migration", subdir = "aptos-move/framework/aptos-framework" }
+
+[dev-dependencies]
