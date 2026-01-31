@@ -1,7 +1,7 @@
 "use client";
 
 import { getConfig, getGameweek } from "@/lib/aptos";
-import { formatAPT } from "@/lib/utils";
+import { formatMOVE } from "@/lib/utils";
 import { useWallet } from "@aptos-labs/wallet-adapter-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -81,9 +81,9 @@ export default function Home() {
             <div className="flex gap-8">
               <div className="text-center stat-card px-6 py-4 rounded-xl">
                 <p className="text-3xl font-bold bg-gradient-to-r from-emerald-400 to-green-500 bg-clip-text text-transparent">
-                  {formatAPT(currentGameweek.prizePool)}
+                  {formatMOVE(currentGameweek.prizePool)}
                 </p>
-                <p className="text-sm text-muted-foreground">Prize Pool (APT)</p>
+                <p className="text-sm text-muted-foreground">Prize Pool (MOVE)</p>
               </div>
               <div className="text-center stat-card px-6 py-4 rounded-xl">
                 <p className="text-3xl font-bold text-white">

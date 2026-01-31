@@ -7,7 +7,7 @@ import { PlayerCard } from "@/components/PlayerCard";
 import { Player } from "@/lib/types";
 import { POSITIONS, MAX_PER_CLUB, FORMATION } from "@/lib/constants";
 import { moduleFunction, getConfig, getGameweek, hasRegisteredTeam } from "@/lib/aptos";
-import { formatAPT, cn } from "@/lib/utils";
+import { formatMOVE, cn } from "@/lib/utils";
 import playersData from "@/data/players.json";
 
 type PositionFilter = "ALL" | "GK" | "DEF" | "MID" | "FWD";
@@ -37,7 +37,7 @@ export default function GameweekPage() {
         setCurrentGameweek(gwData);
 
         if (account?.address) {
-          const registered = await hasRegisteredTeam(account.address, configData.currentGameweek);
+          const registered = await hasRegisteredTeam(account.address.toString(), configData.currentGameweek);
           setAlreadyRegistered(registered);
         }
       }
@@ -268,7 +268,7 @@ export default function GameweekPage() {
         <div className="glass-card px-6 py-4 rounded-xl">
           <p className="text-sm text-muted-foreground">Entry Fee</p>
           <p className="text-2xl font-bold bg-gradient-to-r from-emerald-400 to-green-500 bg-clip-text text-transparent">
-            {config ? formatAPT(config.entryFee) : "-"} APT
+            {config ? formatMOVE(config.entryFee) : "-"} MOVE
           </p>
         </div>
       </div>
@@ -337,7 +337,7 @@ export default function GameweekPage() {
             {isSubmitting
               ? "Submitting..."
               : isTeamComplete
-              ? `Confirm Team (${formatAPT(config?.entryFee || 0)} APT)`
+              ? `Confirm Team (${formatMOVE(config?.entryFee || 0)} MOVE)`
               : "Complete Your Squad"}
           </button>
         </div>

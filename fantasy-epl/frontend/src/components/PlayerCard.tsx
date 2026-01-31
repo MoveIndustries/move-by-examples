@@ -90,7 +90,7 @@ export function PlayerCard({
         {showPrice && (
           <div className="text-right">
             <p className="font-bold bg-gradient-to-r from-emerald-400 to-green-500 bg-clip-text text-transparent">{player.price.toFixed(1)}</p>
-            <p className="text-xs text-muted-foreground">APT</p>
+            <p className="text-xs text-muted-foreground">MOVE</p>
           </div>
         )}
       </div>

@@ -5,7 +5,7 @@ import { useWallet } from "@aptos-labs/wallet-adapter-react";
 import { TitleCard } from "@/components/TitleCard";
 import { TITLE_TYPES, MULTIPLIER_DISPLAY } from "@/lib/constants";
 import { moduleFunction, getConfig, getUserTitle, getUserGuild, hasTitle, hasGuild } from "@/lib/aptos";
-import { formatAPT, getMultiplierDisplay, cn } from "@/lib/utils";
+import { formatMOVE, getMultiplierDisplay, cn } from "@/lib/utils";
 
 export default function TitlesPage() {
   const { connected, account, signAndSubmitTransaction } = useWallet();
@@ -25,21 +25,22 @@ export default function TitlesPage() {
       setConfig(configData);
 
       if (account?.address) {
+        const addr = account.address.toString();
         const [titleExists, guildExists] = await Promise.all([
-          hasTitle(account.address),
-          hasGuild(account.address),
+          hasTitle(addr),
+          hasGuild(addr),
         ]);
 
         setHasTitleFlag(titleExists);
         setHasGuildFlag(guildExists);
 
         if (titleExists) {
-          const titleData = await getUserTitle(account.address);
+          const titleData = await getUserTitle(addr);
           setUserTitle(titleData);
         }
 
         if (guildExists) {
-          const guildData = await getUserGuild(account.address);
+          const guildData = await getUserGuild(addr);
           setUserGuild(guildData);
         }
       }
@@ -62,7 +63,7 @@ export default function TitlesPage() {
       });
 
       // Refresh data
-      const titleData = await getUserTitle(account.address);
+      const titleData = await getUserTitle(account.address.toString());
       setUserTitle(titleData);
       setHasTitleFlag(true);
     } catch (error: any) {
@@ -87,7 +88,7 @@ export default function TitlesPage() {
       });
 
       // Refresh data
-      const titleData = await getUserTitle(account.address);
+      const titleData = await getUserTitle(account.address.toString());
       setUserTitle(titleData);
     } catch (error: any) {
       console.error("Failed to reroll title:", error);
@@ -111,7 +112,7 @@ export default function TitlesPage() {
       });
 
       // Refresh data
-      const guildData = await getUserGuild(account.address);
+      const guildData = await getUserGuild(account.address.toString());
       setUserGuild(guildData);
       setHasGuildFlag(true);
     } catch (error: any) {
@@ -136,7 +137,7 @@ export default function TitlesPage() {
       });
 
       // Refresh data
-      const guildData = await getUserGuild(account.address);
+      const guildData = await getUserGuild(account.address.toString());
       setUserGuild(guildData);
     } catch (error: any) {
       console.error("Failed to reroll guild:", error);
@@ -217,7 +218,7 @@ export default function TitlesPage() {
                 disabled={isSubmitting}
                 className="w-full py-3 bg-gradient-to-r from-rose-500 to-pink-600 text-white rounded-xl font-medium hover:from-rose-400 hover:to-pink-500 transition-all shadow-lg shadow-rose-500/25 disabled:opacity-50"
               >
-                {isSubmitting ? "Processing..." : `Reroll Title (${formatAPT(config?.titleFee || 0)} APT)`}
+                {isSubmitting ? "Processing..." : `Reroll Title (${formatMOVE(config?.titleFee || 0)} MOVE)`}
               </button>
               <p className="text-xs text-muted-foreground text-center">
                 Reroll guarantees a different title type
@@ -236,7 +237,7 @@ export default function TitlesPage() {
                 disabled={isSubmitting}
                 className="btn-primary px-6 py-3 rounded-xl font-medium disabled:opacity-50"
               >
-                {isSubmitting ? "Processing..." : `Buy Title (${formatAPT(config?.titleFee || 0)} APT)`}
+                {isSubmitting ? "Processing..." : `Buy Title (${formatMOVE(config?.titleFee || 0)} MOVE)`}
               </button>
               <p className="text-xs text-muted-foreground mt-3">
                 Random title + random multiplier (5%, 10%, or 15%)
@@ -287,7 +288,7 @@ export default function TitlesPage() {
                 disabled={isSubmitting}
                 className="w-full py-3 bg-gradient-to-r from-rose-500 to-pink-600 text-white rounded-xl font-medium hover:from-rose-400 hover:to-pink-500 transition-all shadow-lg shadow-rose-500/25 disabled:opacity-50"
               >
-                {isSubmitting ? "Processing..." : `Reroll Guild (${formatAPT(config?.guildFee || 0)} APT)`}
+                {isSubmitting ? "Processing..." : `Reroll Guild (${formatMOVE(config?.guildFee || 0)} MOVE)`}
               </button>
               <p className="text-xs text-muted-foreground text-center">
                 Reroll for a chance at a higher multiplier
@@ -306,7 +307,7 @@ export default function TitlesPage() {
                 disabled={isSubmitting}
                 className="btn-primary px-6 py-3 rounded-xl font-medium disabled:opacity-50"
               >
-                {isSubmitting ? "Processing..." : `Buy Guild (${formatAPT(config?.guildFee || 0)} APT)`}
+                {isSubmitting ? "Processing..." : `Buy Guild (${formatMOVE(config?.guildFee || 0)} MOVE)`}
               </button>
               <p className="text-xs text-muted-foreground mt-3">
                 Random multiplier (5%, 10%, or 15%)

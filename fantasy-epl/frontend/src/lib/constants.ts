@@ -1,16 +1,17 @@
 import { Network } from "@aptos-labs/ts-sdk";
 
-// Network configuration
-export const NETWORK = Network.TESTNET;
+// Network configuration - Movement Testnet
+export const NETWORK = Network.CUSTOM;
+export const MOVEMENT_TESTNET_URL = "https://testnet.movementnetwork.xyz/v1";
 
-// Contract address - update after deployment
-export const MODULE_ADDRESS = "0x1"; // Replace with deployed contract address
+// Contract address
+export const MODULE_ADDRESS = "0x7e4bb3190ea304798c1825e8f0d8d49e85429cba5511cdd51ba3d23921228b41";
 
 // Module name
 export const MODULE_NAME = "fantasy_epl";
 
-// Entry fee in APT (for display)
-export const ENTRY_FEE_APT = 1;
+// Entry fee in MOVE (for display)
+export const ENTRY_FEE_MOVE = 1;
 
 // Title types
 export const TITLE_TYPES = {

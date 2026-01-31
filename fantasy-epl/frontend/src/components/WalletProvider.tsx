@@ -3,15 +3,17 @@
 import { PropsWithChildren } from "react";
 import { AptosWalletAdapterProvider } from "@aptos-labs/wallet-adapter-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { NETWORK } from "@/lib/constants";
 
 const queryClient = new QueryClient();
 
 export function WalletProvider({ children }: PropsWithChildren) {
+  // Don't pass dappConfig - the wallet adapter will check network on transactions
+  // The wallet must be configured to Movement testnet before sending transactions
+  // Our aptos.ts client handles all RPC calls to Movement network
   return (
     <AptosWalletAdapterProvider
       autoConnect={false}
-      dappConfig={{ network: NETWORK }}
+      optInWallets={[]}
       onError={(error) => {
         console.error("Wallet error:", error);
       }}

@@ -116,10 +116,31 @@ export async function fetchGameweekStats(
     const fixturesUrl = `${API_BASE_URL}/fixtures?league=${EPL_LEAGUE_ID}&season=${SEASON}&round=${encodeURIComponent(round)}`;
 
     const fixturesRes = await fetch(fixturesUrl, { headers });
+
+    // Check for rate limiting
+    if (fixturesRes.status === 429) {
+      result.errors.push("API rate limit exceeded. Free tier allows 100 requests/day. Try again tomorrow.");
+      return result;
+    }
+
+    if (!fixturesRes.ok) {
+      result.errors.push(`API request failed: ${fixturesRes.status} ${fixturesRes.statusText}`);
+      return result;
+    }
+
     const fixturesData = await fixturesRes.json();
 
-    if (fixturesData.errors?.length) {
-      result.errors.push(`API Error: ${JSON.stringify(fixturesData.errors)}`);
+    // Check for API-level errors (including rate limits in response body)
+    if (fixturesData.errors && Object.keys(fixturesData.errors).length > 0) {
+      const errorMessages = Object.entries(fixturesData.errors)
+        .map(([key, value]) => `${key}: ${value}`)
+        .join("; ");
+
+      if (errorMessages.toLowerCase().includes("rate") || errorMessages.toLowerCase().includes("limit")) {
+        result.errors.push(`Rate limit exceeded: ${errorMessages}. Free tier allows 100 requests/day.`);
+      } else {
+        result.errors.push(`API Error: ${errorMessages}`);
+      }
       return result;
     }
 
@@ -210,24 +231,60 @@ export async function checkApiStatus(apiKey: string): Promise<{
   valid: boolean;
   requestsUsed: number;
   requestsLimit: number;
+  requestsRemaining: number;
+  warning?: string;
   error?: string;
 }> {
   try {
     const res = await fetch(`${API_BASE_URL}/status`, {
       headers: { "x-apisports-key": apiKey },
     });
-    const data = await res.json();
 
-    if (data.response) {
+    if (res.status === 429) {
       return {
-        valid: true,
-        requestsUsed: data.response.requests?.current || 0,
-        requestsLimit: data.response.requests?.limit_day || 100,
+        valid: false,
+        requestsUsed: 0,
+        requestsLimit: 100,
+        requestsRemaining: 0,
+        error: "Rate limit exceeded. Try again tomorrow.",
       };
     }
 
-    return { valid: false, requestsUsed: 0, requestsLimit: 0, error: "Invalid API response" };
+    const data = await res.json();
+
+    if (data.response) {
+      const used = data.response.requests?.current || 0;
+      const limit = data.response.requests?.limit_day || 100;
+      const remaining = limit - used;
+
+      let warning: string | undefined;
+      if (remaining < 15) {
+        warning = `Low on API requests! Only ${remaining} remaining today. Fetching 1 gameweek uses ~11 requests.`;
+      }
+
+      return {
+        valid: true,
+        requestsUsed: used,
+        requestsLimit: limit,
+        requestsRemaining: remaining,
+        warning,
+      };
+    }
+
+    return {
+      valid: false,
+      requestsUsed: 0,
+      requestsLimit: 0,
+      requestsRemaining: 0,
+      error: "Invalid API key or response",
+    };
   } catch (error) {
-    return { valid: false, requestsUsed: 0, requestsLimit: 0, error: String(error) };
+    return {
+      valid: false,
+      requestsUsed: 0,
+      requestsLimit: 0,
+      requestsRemaining: 0,
+      error: String(error),
+    };
   }
 }

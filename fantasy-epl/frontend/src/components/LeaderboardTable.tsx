@@ -1,7 +1,7 @@
 "use client";
 
 import { TeamResult } from "@/lib/types";
-import { shortenAddress, formatAPT, getMultiplierDisplay } from "@/lib/utils";
+import { shortenAddress, formatMOVE, getMultiplierDisplay } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
 interface LeaderboardTableProps {
@@ -100,7 +100,7 @@ export function LeaderboardTable({ results, currentUser }: LeaderboardTableProps
                 {result.prizeAmount > 0 ? (
                   <div className="flex items-center justify-end gap-2">
                     <span className="font-medium bg-gradient-to-r from-emerald-400 to-green-500 bg-clip-text text-transparent">
-                      {formatAPT(result.prizeAmount)} APT
+                      {formatMOVE(result.prizeAmount)} MOVE
                     </span>
                     {result.claimed && (
                       <span className="text-xs bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-500/30">

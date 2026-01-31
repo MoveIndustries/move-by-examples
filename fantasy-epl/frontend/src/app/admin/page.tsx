@@ -23,7 +23,8 @@ export default function AdminPage() {
   const [apiKey, setApiKey] = useState("");
   const [fetchGameweek, setFetchGameweek] = useState("");
   const [isFetchingApi, setIsFetchingApi] = useState(false);
-  const [apiStatus, setApiStatus] = useState<{ used: number; limit: number } | null>(null);
+  const [apiStatus, setApiStatus] = useState<{ used: number; limit: number; remaining: number } | null>(null);
+  const [apiWarning, setApiWarning] = useState("");
   const [fetchedFixtures, setFetchedFixtures] = useState<string[]>([]);
   const [fetchError, setFetchError] = useState("");
 
@@ -58,10 +59,16 @@ export default function AdminPage() {
     if (!apiKey) return;
     const status = await checkApiStatus(apiKey);
     if (status.valid) {
-      setApiStatus({ used: status.requestsUsed, limit: status.requestsLimit });
+      setApiStatus({
+        used: status.requestsUsed,
+        limit: status.requestsLimit,
+        remaining: status.requestsRemaining,
+      });
+      setApiWarning(status.warning || "");
       setFetchError("");
     } else {
       setFetchError(status.error || "Invalid API key");
+      setApiWarning("");
     }
   };
 
@@ -98,8 +105,8 @@ export default function AdminPage() {
     }
   };
 
-  const isAdmin = config?.admins?.includes(account?.address || "");
-  const isOracle = config?.oracle === account?.address;
+  const isAdmin = config?.admins?.includes(account?.address?.toString() || "");
+  const isOracle = config?.oracle === account?.address?.toString();
 
   const handleCreateGameweek = async () => {
     if (!connected || !newGameweekId) return;
@@ -447,9 +454,16 @@ export default function AdminPage() {
                   </button>
                 </div>
                 {apiStatus && (
-                  <p className="text-xs text-muted-foreground mt-2">
-                    API Requests: {apiStatus.used} / {apiStatus.limit} today
-                  </p>
+                  <div className="mt-2 space-y-1">
+                    <p className="text-xs text-muted-foreground">
+                      API Requests: {apiStatus.used} / {apiStatus.limit} today ({apiStatus.remaining} remaining)
+                    </p>
+                    {apiWarning && (
+                      <p className="text-xs text-amber-400 bg-amber-500/10 px-2 py-1 rounded border border-amber-500/30">
+                        {apiWarning}
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
 

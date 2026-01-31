@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useWallet } from "@aptos-labs/wallet-adapter-react";
 import { LeaderboardTable } from "@/components/LeaderboardTable";
 import { getConfig, getGameweek, getTeamResult } from "@/lib/aptos";
-import { formatAPT, cn } from "@/lib/utils";
+import { formatMOVE, cn } from "@/lib/utils";
 import { TeamResult } from "@/lib/types";
 
 // Mock leaderboard data for demo (in production, this would come from indexer/events)
@@ -99,7 +99,7 @@ export default function LeaderboardPage() {
   }, []);
 
   const userResult = account?.address
-    ? MOCK_RESULTS.find((r) => r.owner === account.address)
+    ? MOCK_RESULTS.find((r) => r.owner === account.address.toString())
     : null;
 
   if (isLoading) {
@@ -160,7 +160,7 @@ export default function LeaderboardPage() {
           <div className="glass-card rounded-2xl p-6 text-center">
             <p className="text-muted-foreground text-sm mb-2">Prize Pool</p>
             <p className="text-3xl font-bold bg-gradient-to-r from-emerald-400 to-green-500 bg-clip-text text-transparent">
-              {formatAPT(currentGameweek.prizePool)} APT
+              {formatMOVE(currentGameweek.prizePool)} MOVE
             </p>
           </div>
           <div className="glass-card rounded-2xl p-6 text-center">
@@ -200,9 +200,9 @@ export default function LeaderboardPage() {
             </div>
             <div className="stat-card px-4 py-3 rounded-xl">
               <p className="text-3xl font-bold bg-gradient-to-r from-emerald-400 to-green-500 bg-clip-text text-transparent">
-                {userResult.prizeAmount > 0 ? formatAPT(userResult.prizeAmount) : "-"}
+                {userResult.prizeAmount > 0 ? formatMOVE(userResult.prizeAmount) : "-"}
               </p>
-              <p className="text-sm text-muted-foreground">Prize (APT)</p>
+              <p className="text-sm text-muted-foreground">Prize (MOVE)</p>
             </div>
             <div className="flex items-center justify-center">
               {userResult.prizeAmount > 0 && !userResult.claimed && (
@@ -255,7 +255,7 @@ export default function LeaderboardPage() {
       <div className="glass-card rounded-2xl overflow-hidden">
         <LeaderboardTable
           results={MOCK_RESULTS}
-          currentUser={account?.address}
+          currentUser={account?.address?.toString()}
         />
       </div>
 
