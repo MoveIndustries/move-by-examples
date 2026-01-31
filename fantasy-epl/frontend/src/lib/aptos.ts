@@ -5,8 +5,8 @@ const config = new AptosConfig({ network: NETWORK });
 export const aptos = new Aptos(config);
 
 // Helper to build module function name
-export const moduleFunction = (functionName: string) => {
-  return `${MODULE_ADDRESS}::${MODULE_NAME}::${functionName}`;
+export const moduleFunction = (functionName: string): `${string}::${string}::${string}` => {
+  return `${MODULE_ADDRESS}::${MODULE_NAME}::${functionName}` as `${string}::${string}::${string}`;
 };
 
 // View function helpers
@@ -20,7 +20,7 @@ export async function getConfig() {
       },
     });
     return {
-      admin: result[0] as string,
+      admins: result[0] as string[],  // Now returns array of admins
       oracle: result[1] as string,
       entryFee: Number(result[2]),
       titleFee: Number(result[3]),
@@ -31,6 +31,21 @@ export async function getConfig() {
   } catch (e) {
     console.error("Failed to get config:", e);
     return null;
+  }
+}
+
+export async function isAdmin(address: string) {
+  try {
+    const result = await aptos.view({
+      payload: {
+        function: moduleFunction("is_admin_address"),
+        typeArguments: [],
+        functionArguments: [address],
+      },
+    });
+    return result[0] as boolean;
+  } catch (e) {
+    return false;
   }
 }
 

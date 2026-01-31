@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useWallet } from "@aptos-labs/wallet-adapter-react";
 import { moduleFunction, getConfig, getGameweek } from "@/lib/aptos";
 import { cn } from "@/lib/utils";
+import { fetchGameweekStats, checkApiStatus, type GameweekStatsResult } from "@/lib/football-api";
 
 export default function AdminPage() {
   const { connected, account, signAndSubmitTransaction } = useWallet();
@@ -18,6 +19,14 @@ export default function AdminPage() {
   const [statsJson, setStatsJson] = useState("");
   const [resultsGameweekId, setResultsGameweekId] = useState("");
 
+  // API states
+  const [apiKey, setApiKey] = useState("");
+  const [fetchGameweek, setFetchGameweek] = useState("");
+  const [isFetchingApi, setIsFetchingApi] = useState(false);
+  const [apiStatus, setApiStatus] = useState<{ used: number; limit: number } | null>(null);
+  const [fetchedFixtures, setFetchedFixtures] = useState<string[]>([]);
+  const [fetchError, setFetchError] = useState("");
+
   useEffect(() => {
     async function fetchData() {
       const configData = await getConfig();
@@ -30,9 +39,66 @@ export default function AdminPage() {
       setIsLoading(false);
     }
     fetchData();
+
+    // Load API key from localStorage
+    const savedApiKey = localStorage.getItem("fantasy_epl_api_key");
+    if (savedApiKey) {
+      setApiKey(savedApiKey);
+    }
   }, []);
 
-  const isAdmin = config?.admin === account?.address;
+  // Save API key to localStorage when it changes
+  useEffect(() => {
+    if (apiKey) {
+      localStorage.setItem("fantasy_epl_api_key", apiKey);
+    }
+  }, [apiKey]);
+
+  const handleCheckApiStatus = async () => {
+    if (!apiKey) return;
+    const status = await checkApiStatus(apiKey);
+    if (status.valid) {
+      setApiStatus({ used: status.requestsUsed, limit: status.requestsLimit });
+      setFetchError("");
+    } else {
+      setFetchError(status.error || "Invalid API key");
+    }
+  };
+
+  const handleFetchFromApi = async () => {
+    if (!apiKey || !fetchGameweek) return;
+
+    setIsFetchingApi(true);
+    setFetchError("");
+    setFetchedFixtures([]);
+
+    try {
+      const result: GameweekStatsResult = await fetchGameweekStats(apiKey, parseInt(fetchGameweek));
+
+      if (result.errors.length > 0) {
+        setFetchError(result.errors.join("; "));
+      }
+
+      if (result.players.length > 0) {
+        // Format for the contract submission
+        const formattedStats = {
+          gameweekId: result.gameweekId,
+          players: result.players,
+        };
+        setStatsJson(JSON.stringify(formattedStats, null, 2));
+        setFetchedFixtures(result.fixtures);
+      }
+
+      // Update API status
+      await handleCheckApiStatus();
+    } catch (error: any) {
+      setFetchError(error.message || "Failed to fetch stats");
+    } finally {
+      setIsFetchingApi(false);
+    }
+  };
+
+  const isAdmin = config?.admins?.includes(account?.address || "");
   const isOracle = config?.oracle === account?.address;
 
   const handleCreateGameweek = async () => {
@@ -221,7 +287,7 @@ export default function AdminPage() {
             You are not authorized to access admin functions.
           </p>
           <div className="text-sm text-muted-foreground space-y-1">
-            <p>Admin: {config?.admin?.slice(0, 10)}...</p>
+            <p>Admins: {config?.admins?.length || 0} address(es)</p>
             <p>Oracle: {config?.oracle?.slice(0, 10)}...</p>
           </div>
         </div>
@@ -342,6 +408,103 @@ export default function AdminPage() {
           </div>
         )}
 
+        {/* Fetch Stats from API (Oracle) */}
+        {isOracle && (
+          <div className="glass-card rounded-2xl p-6">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-lg bg-cyan-500/20 flex items-center justify-center">
+                <svg className="w-5 h-5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+              </div>
+              <h2 className="text-xl font-bold text-white">Fetch Stats from API</h2>
+            </div>
+            <p className="text-muted-foreground text-sm mb-4">
+              Fetch real match stats from API-Sports. Get your API key from{" "}
+              <a href="https://www.api-football.com/" target="_blank" rel="noopener noreferrer" className="text-cyan-400 hover:underline">
+                api-football.com
+              </a>
+            </p>
+
+            <div className="space-y-4">
+              {/* API Key Input */}
+              <div>
+                <label className="block text-sm text-muted-foreground mb-2">API Key</label>
+                <div className="flex gap-3">
+                  <input
+                    type="password"
+                    placeholder="Enter your API-Sports key"
+                    value={apiKey}
+                    onChange={(e) => setApiKey(e.target.value)}
+                    className="flex-1 px-4 py-3 bg-secondary/50 text-foreground rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 border border-border font-mono text-sm"
+                  />
+                  <button
+                    onClick={handleCheckApiStatus}
+                    disabled={!apiKey}
+                    className="px-4 py-3 bg-cyan-500/20 text-cyan-400 rounded-xl hover:bg-cyan-500/30 transition-colors disabled:opacity-50 border border-cyan-500/30"
+                  >
+                    Check
+                  </button>
+                </div>
+                {apiStatus && (
+                  <p className="text-xs text-muted-foreground mt-2">
+                    API Requests: {apiStatus.used} / {apiStatus.limit} today
+                  </p>
+                )}
+              </div>
+
+              {/* Gameweek Input */}
+              <div>
+                <label className="block text-sm text-muted-foreground mb-2">Gameweek to Fetch</label>
+                <div className="flex gap-3">
+                  <input
+                    type="number"
+                    placeholder="e.g., 23"
+                    value={fetchGameweek}
+                    onChange={(e) => setFetchGameweek(e.target.value)}
+                    className="w-32 px-4 py-3 bg-secondary/50 text-foreground rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 border border-border"
+                  />
+                  <button
+                    onClick={handleFetchFromApi}
+                    disabled={!apiKey || !fetchGameweek || isFetchingApi}
+                    className="px-6 py-3 bg-gradient-to-r from-cyan-500 to-blue-500 text-white rounded-xl font-medium hover:from-cyan-400 hover:to-blue-400 transition-all shadow-lg shadow-cyan-500/25 disabled:opacity-50"
+                  >
+                    {isFetchingApi ? (
+                      <span className="flex items-center gap-2">
+                        <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        Fetching...
+                      </span>
+                    ) : (
+                      "Fetch Stats"
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Error Display */}
+              {fetchError && (
+                <div className="p-3 bg-rose-500/20 text-rose-400 rounded-xl text-sm border border-rose-500/30">
+                  {fetchError}
+                </div>
+              )}
+
+              {/* Fetched Fixtures */}
+              {fetchedFixtures.length > 0 && (
+                <div className="p-3 bg-emerald-500/10 rounded-xl border border-emerald-500/30">
+                  <p className="text-sm text-emerald-400 font-medium mb-2">
+                    Fetched {fetchedFixtures.length} fixtures:
+                  </p>
+                  <div className="text-xs text-muted-foreground space-y-1">
+                    {fetchedFixtures.map((f, i) => (
+                      <p key={i}>{f}</p>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Submit Stats (Oracle) */}
         {isOracle && (
           <div className="glass-card rounded-2xl p-6">
@@ -354,7 +517,7 @@ export default function AdminPage() {
               <h2 className="text-xl font-bold text-white">Submit Player Stats</h2>
             </div>
             <p className="text-muted-foreground text-sm mb-4">
-              Paste JSON with player stats for the gameweek. Format:
+              {statsJson ? "Stats fetched from API - review and submit:" : "Paste JSON with player stats for the gameweek. Format:"}
             </p>
             <pre className="text-xs bg-secondary/50 p-4 rounded-xl mb-4 overflow-x-auto text-muted-foreground border border-border">
 {`{

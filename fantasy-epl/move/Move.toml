@@ -6,6 +6,9 @@ authors = []
 [addresses]
 fantasy_epl_addr = "_"
 
+[dev-addresses]
+fantasy_epl_addr = "0xCAFE"
+
 [dependencies]
 AptosFramework = { git = "https://github.com/movementlabsxyz/aptos-core.git", rev = "l1-migration", subdir = "aptos-move/framework/aptos-framework" }
 

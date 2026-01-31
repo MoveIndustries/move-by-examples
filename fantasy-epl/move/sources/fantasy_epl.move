@@ -71,7 +71,7 @@ module fantasy_epl_addr::fantasy_epl {
 
     /// Global configuration
     struct Config has key {
-        admin: address,
+        admins: vector<address>,  // Multiple admins supported
         oracle: address,
         entry_fee: u64,           // In octas (1 APT = 10^8 octas)
         title_fee: u64,
@@ -234,9 +234,12 @@ module fantasy_epl_addr::fantasy_epl {
     fun init_module(sender: &signer) {
         let sender_addr = signer::address_of(sender);
 
+        let admins = vector::empty<address>();
+        vector::push_back(&mut admins, sender_addr);
+
         move_to(sender, Config {
-            admin: sender_addr,
-            oracle: sender_addr,  // Initially admin is also oracle
+            admins,
+            oracle: sender_addr,  // Initially deployer is also oracle
             entry_fee: 100000000,  // 1 APT default
             title_fee: 50000000,   // 0.5 APT
             guild_fee: 50000000,   // 0.5 APT
@@ -259,6 +262,11 @@ module fantasy_epl_addr::fantasy_epl {
 
     // ============ Admin Functions ============
 
+    /// Check if an address is an admin
+    fun is_admin(addr: address, config: &Config): bool {
+        vector::contains(&config.admins, &addr)
+    }
+
     /// Create a new gameweek (admin only)
     public entry fun create_gameweek(
         sender: &signer,
@@ -267,7 +275,7 @@ module fantasy_epl_addr::fantasy_epl {
         let sender_addr = signer::address_of(sender);
         let config = borrow_global_mut<Config>(@fantasy_epl_addr);
 
-        assert!(sender_addr == config.admin, ENOT_ADMIN);
+        assert!(is_admin(sender_addr, config), ENOT_ADMIN);
 
         let registry = borrow_global_mut<GameweekRegistry>(@fantasy_epl_addr);
         assert!(!table::contains(&registry.gameweeks, gameweek_id), EGAMEWEEK_ALREADY_EXISTS);
@@ -298,7 +306,7 @@ module fantasy_epl_addr::fantasy_epl {
         let sender_addr = signer::address_of(sender);
         let config = borrow_global<Config>(@fantasy_epl_addr);
 
-        assert!(sender_addr == config.admin, ENOT_ADMIN);
+        assert!(is_admin(sender_addr, config), ENOT_ADMIN);
 
         let registry = borrow_global_mut<GameweekRegistry>(@fantasy_epl_addr);
         let gameweek = table::borrow_mut(&mut registry.gameweeks, gameweek_id);
@@ -321,7 +329,7 @@ module fantasy_epl_addr::fantasy_epl {
         let sender_addr = signer::address_of(sender);
         let config = borrow_global_mut<Config>(@fantasy_epl_addr);
 
-        assert!(sender_addr == config.admin, ENOT_ADMIN);
+        assert!(is_admin(sender_addr, config), ENOT_ADMIN);
         config.oracle = new_oracle;
     }
 
@@ -335,10 +343,46 @@ module fantasy_epl_addr::fantasy_epl {
         let sender_addr = signer::address_of(sender);
         let config = borrow_global_mut<Config>(@fantasy_epl_addr);
 
-        assert!(sender_addr == config.admin, ENOT_ADMIN);
+        assert!(is_admin(sender_addr, config), ENOT_ADMIN);
         config.entry_fee = entry_fee;
         config.title_fee = title_fee;
         config.guild_fee = guild_fee;
+    }
+
+    /// Add a new admin (admin only)
+    public entry fun add_admin(
+        sender: &signer,
+        new_admin: address,
+    ) acquires Config {
+        let sender_addr = signer::address_of(sender);
+        let config = borrow_global_mut<Config>(@fantasy_epl_addr);
+
+        assert!(is_admin(sender_addr, config), ENOT_ADMIN);
+
+        // Don't add if already an admin
+        if (!vector::contains(&config.admins, &new_admin)) {
+            vector::push_back(&mut config.admins, new_admin);
+        };
+    }
+
+    /// Remove an admin (admin only, cannot remove self if last admin)
+    public entry fun remove_admin(
+        sender: &signer,
+        admin_to_remove: address,
+    ) acquires Config {
+        let sender_addr = signer::address_of(sender);
+        let config = borrow_global_mut<Config>(@fantasy_epl_addr);
+
+        assert!(is_admin(sender_addr, config), ENOT_ADMIN);
+
+        // Must have at least one admin remaining
+        assert!(vector::length(&config.admins) > 1, ENOT_ADMIN);
+
+        // Find and remove the admin
+        let (found, idx) = vector::index_of(&config.admins, &admin_to_remove);
+        if (found) {
+            vector::remove(&mut config.admins, idx);
+        };
     }
 
     // ============ User Functions ============
@@ -1036,10 +1080,10 @@ module fantasy_epl_addr::fantasy_epl {
     // ============ View Functions ============
 
     #[view]
-    public fun get_config(): (address, address, u64, u64, u64, u64, u64) acquires Config {
+    public fun get_config(): (vector<address>, address, u64, u64, u64, u64, u64) acquires Config {
         let config = borrow_global<Config>(@fantasy_epl_addr);
         (
-            config.admin,
+            config.admins,
             config.oracle,
             config.entry_fee,
             config.title_fee,
@@ -1112,6 +1156,103 @@ module fantasy_epl_addr::fantasy_epl {
         };
         let user_teams = borrow_global<UserTeams>(owner);
         table::contains(&user_teams.teams, gameweek_id)
+    }
+
+    #[view]
+    /// Get all admin addresses
+    public fun get_admins(): vector<address> acquires Config {
+        let config = borrow_global<Config>(@fantasy_epl_addr);
+        config.admins
+    }
+
+    #[view]
+    /// Check if an address is an admin
+    public fun is_admin_address(addr: address): bool acquires Config {
+        let config = borrow_global<Config>(@fantasy_epl_addr);
+        vector::contains(&config.admins, &addr)
+    }
+
+    #[view]
+    /// Get oracle address
+    public fun get_oracle(): address acquires Config {
+        let config = borrow_global<Config>(@fantasy_epl_addr);
+        config.oracle
+    }
+
+    #[view]
+    /// Check if a gameweek exists
+    public fun gameweek_exists(gameweek_id: u64): bool acquires GameweekRegistry {
+        let registry = borrow_global<GameweekRegistry>(@fantasy_epl_addr);
+        table::contains(&registry.gameweeks, gameweek_id)
+    }
+
+    #[view]
+    /// Get list of teams registered for a gameweek
+    public fun get_gameweek_teams(gameweek_id: u64): vector<address> acquires GameweekRegistry {
+        let registry = borrow_global<GameweekRegistry>(@fantasy_epl_addr);
+        let gameweek = table::borrow(&registry.gameweeks, gameweek_id);
+        gameweek.teams
+    }
+
+    #[view]
+    /// Get player stats for a specific player in a gameweek
+    public fun get_player_stats(gameweek_id: u64, player_id: u64): (u8, u64, u64, u64, bool, u64, u64, u64, u64, u64, u64, u64) acquires PlayerStatsRegistry {
+        let registry = borrow_global<PlayerStatsRegistry>(@fantasy_epl_addr);
+        let gameweek_stats = table::borrow(&registry.stats, gameweek_id);
+        let stats = simple_map::borrow(gameweek_stats, &player_id);
+        (
+            stats.position,
+            stats.minutes_played,
+            stats.goals,
+            stats.assists,
+            stats.clean_sheet,
+            stats.saves,
+            stats.penalties_saved,
+            stats.penalties_missed,
+            stats.own_goals,
+            stats.yellow_cards,
+            stats.red_cards,
+            stats.rating,
+        )
+    }
+
+    #[view]
+    /// Check if player stats exist for a gameweek
+    public fun player_stats_exist(gameweek_id: u64, player_id: u64): bool acquires PlayerStatsRegistry {
+        let registry = borrow_global<PlayerStatsRegistry>(@fantasy_epl_addr);
+        if (!table::contains(&registry.stats, gameweek_id)) {
+            return false
+        };
+        let gameweek_stats = table::borrow(&registry.stats, gameweek_id);
+        simple_map::contains_key(gameweek_stats, &player_id)
+    }
+
+    #[view]
+    /// Get entry fee
+    public fun get_entry_fee(): u64 acquires Config {
+        let config = borrow_global<Config>(@fantasy_epl_addr);
+        config.entry_fee
+    }
+
+    #[view]
+    /// Get title fee
+    public fun get_title_fee(): u64 acquires Config {
+        let config = borrow_global<Config>(@fantasy_epl_addr);
+        config.title_fee
+    }
+
+    #[view]
+    /// Get guild fee
+    public fun get_guild_fee(): u64 acquires Config {
+        let config = borrow_global<Config>(@fantasy_epl_addr);
+        config.guild_fee
+    }
+
+    #[view]
+    /// Get current gameweek number
+    public fun get_current_gameweek(): u64 acquires Config {
+        let config = borrow_global<Config>(@fantasy_epl_addr);
+        config.current_gameweek
     }
 
     // ============ Tests ============
@@ -1191,15 +1332,16 @@ module fantasy_epl_addr::fantasy_epl {
         setup_test(aptos_framework, admin, user1, user2);
 
         // Verify config was initialized
-        let (admin_addr, oracle_addr, entry_fee, title_fee, guild_fee, prize_percent, current_gw) = get_config();
+        let (admins, oracle_addr, entry_fee, title_fee, guild_fee, prize_percent, current_gw) = get_config();
 
-        assert!(admin_addr == @fantasy_epl_addr, 1);
-        assert!(oracle_addr == @fantasy_epl_addr, 2);
-        assert!(entry_fee == 100000000, 3); // 1 APT
-        assert!(title_fee == 50000000, 4);  // 0.5 APT
-        assert!(guild_fee == 50000000, 5);  // 0.5 APT
-        assert!(prize_percent == 50, 6);
-        assert!(current_gw == 0, 7);
+        assert!(vector::length(&admins) == 1, 1);
+        assert!(*vector::borrow(&admins, 0) == @fantasy_epl_addr, 2);
+        assert!(oracle_addr == @fantasy_epl_addr, 3);
+        assert!(entry_fee == 100000000, 4); // 1 APT
+        assert!(title_fee == 50000000, 5);  // 0.5 APT
+        assert!(guild_fee == 50000000, 6);  // 0.5 APT
+        assert!(prize_percent == 50, 7);
+        assert!(current_gw == 0, 8);
     }
 
     #[test(aptos_framework = @0x1, admin = @fantasy_epl_addr, user1 = @0x123, user2 = @0x456)]
@@ -1581,8 +1723,58 @@ module fantasy_epl_addr::fantasy_epl {
 
         set_oracle(admin, @0x123);
 
-        let (_, oracle, _, _, _, _, _) = get_config();
+        let oracle = get_oracle();
         assert!(oracle == @0x123, 1);
+    }
+
+    #[test(aptos_framework = @0x1, admin = @fantasy_epl_addr, user1 = @0x123, user2 = @0x456)]
+    fun test_add_admin(aptos_framework: &signer, admin: &signer, user1: &signer, user2: &signer) acquires Config {
+        setup_test(aptos_framework, admin, user1, user2);
+
+        // Add user1 as admin
+        add_admin(admin, @0x123);
+
+        // Verify user1 is now admin
+        assert!(is_admin_address(@0x123), 1);
+
+        // Verify there are now 2 admins
+        let admins = get_admins();
+        assert!(vector::length(&admins) == 2, 2);
+    }
+
+    #[test(aptos_framework = @0x1, admin = @fantasy_epl_addr, user1 = @0x123, user2 = @0x456)]
+    fun test_remove_admin(aptos_framework: &signer, admin: &signer, user1: &signer, user2: &signer) acquires Config {
+        setup_test(aptos_framework, admin, user1, user2);
+
+        // Add user1 as admin first
+        add_admin(admin, @0x123);
+        assert!(is_admin_address(@0x123), 1);
+
+        // Remove user1
+        remove_admin(admin, @0x123);
+        assert!(!is_admin_address(@0x123), 2);
+
+        // Verify back to 1 admin
+        let admins = get_admins();
+        assert!(vector::length(&admins) == 1, 3);
+    }
+
+    #[test(aptos_framework = @0x1, admin = @fantasy_epl_addr, user1 = @0x123, user2 = @0x456)]
+    #[expected_failure(abort_code = ENOT_ADMIN)]
+    fun test_add_admin_not_admin(aptos_framework: &signer, admin: &signer, user1: &signer, user2: &signer) acquires Config {
+        setup_test(aptos_framework, admin, user1, user2);
+
+        // Non-admin tries to add admin - should fail
+        add_admin(user1, @0x456);
+    }
+
+    #[test(aptos_framework = @0x1, admin = @fantasy_epl_addr, user1 = @0x123, user2 = @0x456)]
+    #[expected_failure(abort_code = ENOT_ADMIN)]
+    fun test_remove_last_admin(aptos_framework: &signer, admin: &signer, user1: &signer, user2: &signer) acquires Config {
+        setup_test(aptos_framework, admin, user1, user2);
+
+        // Try to remove the only admin - should fail
+        remove_admin(admin, @fantasy_epl_addr);
     }
 
     #[test(aptos_framework = @0x1, admin = @fantasy_epl_addr, user1 = @0x123, user2 = @0x456)]
@@ -1591,7 +1783,9 @@ module fantasy_epl_addr::fantasy_epl {
 
         set_fees(admin, 200000000, 100000000, 75000000);
 
-        let (_, _, entry_fee, title_fee, guild_fee, _, _) = get_config();
+        let entry_fee = get_entry_fee();
+        let title_fee = get_title_fee();
+        let guild_fee = get_guild_fee();
         assert!(entry_fee == 200000000, 1);
         assert!(title_fee == 100000000, 2);
         assert!(guild_fee == 75000000, 3);
@@ -1732,7 +1926,7 @@ module fantasy_epl_addr::fantasy_epl {
         assert!(id2 == 2, 2);
         assert!(id3 == 3, 3);
 
-        let (_, _, _, _, _, _, current) = get_config();
+        let current = get_current_gameweek();
         assert!(current == 3, 4);
     }
 }

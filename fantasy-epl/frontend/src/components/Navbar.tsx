@@ -23,7 +23,7 @@ export function Navbar() {
 
   const handleConnectWallet = async (walletName: string) => {
     try {
-      await connect(walletName);
+      await connect(walletName as any);
       setShowWalletList(false);
     } catch (e) {
       console.error("Failed to connect:", e);
